@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wartungsrapporte</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#123c36">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Wartung">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{font-family:system-ui,sans-serif;color:#17312e;background:#edf3f0;--green:#14584e;--line:#cbdad4;--muted:#4a645e}
+*{box-sizing:border-box}
+body{margin:0}
+header{background:#123c36;color:#fff;padding:24px 16px}
+.wrap{width:min(850px,100%);margin:auto}
+header p,h1,h2{margin:0}
+header p{margin-top:6px;color:#d1e6de}
+.eyebrow{color:#b6e7d3;font-weight:750;font-size:.75rem;letter-spacing:.12em;text-transform:uppercase}
+main{padding:14px}
+section,nav{background:white;border:1px solid var(--line);border-radius:15px;padding:16px;margin-bottom:12px}
+nav,.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+nav label{flex:1 1 210px}
+h1{font-size:clamp(1.8rem,5vw,2.6rem);letter-spacing:-.04em}
+h2{font-size:1.1rem;margin-bottom:10px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+label{display:grid;gap:4px;font-size:.85rem;font-weight:650;min-width:0}
+input,select,textarea,button{font:inherit;min-height:44px;border-radius:8px;border:1px solid #aabfb6;padding:8px;color:inherit;background:#fff}
+input,select,textarea{width:100%;font-size:16px}
+button{font-size:.88rem;font-weight:700;cursor:pointer}
+button.primary{background:var(--green);color:white;border-color:var(--green)}
+button.danger{color:#8c2929}
+:focus-visible{outline:3px solid #168978;outline-offset:2px}
+textarea{resize:vertical;min-height:78px}
+.task{display:grid;grid-template-columns:minmax(0,1fr) 150px auto;gap:8px;align-items:end;padding:10px 0;border-top:1px solid var(--line)}
+.task textarea{grid-column:1/-1;min-height:48px}
+.muted{font-size:.84rem;color:var(--muted);line-height:1.5}
+.progress{margin:0 0 10px;font-weight:700;color:var(--green)}
+.msg{font-weight:650;color:var(--green)}
+#sig{display:block;width:100%;aspect-ratio:3/1;border:1px solid #aabfb6;border-radius:8px;background:#fff;touch-action:none}
+#paper{display:none}
+.entry{border-top:1px solid var(--line);padding:12px 0;display:grid;gap:8px}
+.entry .grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.photo-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.photo-card img{width:100%;height:155px;object-fit:cover;border-radius:9px}
+.photo-card{border:1px solid var(--line);border-radius:10px;padding:8px;display:grid;gap:6px}
+#paper img{max-width:48%;max-height:230px;object-fit:contain;margin:6px;vertical-align:top}
+@media(max-width:550px){.entry .grid{grid-template-columns:1fr}.photo-grid{grid-template-columns:1fr}}
+@media(max-width:550px){
+  .grid{grid-template-columns:1fr}
+  .task{grid-template-columns:minmax(0,1fr) auto}
+  .task .point{grid-column:1/-1}
+}
+@page{size:A4;margin:15mm}
+@media print{
+  body{background:#fff;color:#000}
+  header,main{display:none}
+  #paper{display:block;font:11pt system-ui,sans-serif}
+  #paper h1{font-size:22pt;margin-bottom:8pt}
+  #paper h2{margin-top:14pt}
+  #paper p{white-space:pre-wrap;overflow-wrap:anywhere}
+  #paper li{break-inside:avoid;margin-bottom:6pt;overflow-wrap:anywhere}
+}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="eyebrow">Werkstatt</div>
+  <h1>Wartungsrapporte</h1>
+  <p>Prüfpunkte abhaken, Befunde erfassen und den Rapport mitnehmen.</p>
+</div></header>
+<main class="wrap">
+  <nav aria-label="Rapport auswählen">
+    <label style="flex-basis:100%">Rapport<select id="reports"></select></label>
+    <label>Wartungsdatum<input id="date" type="date"></label>
+    <label>Vorlage für neuen Rapport<select id="template">
+      <option>Allgemeine Maschinenwartung</option>
+      <option>Mechanik und Schmierung</option>
+      <option>Elektrik und Sensorik</option>
+      <option>Pneumatik</option>
+      <option>Freie Checkliste</option>
+    </select></label>
+    <button id="newReport" class="primary">Neuer Rapport</button>
+    <button id="dup">Kopie für nächste Wartung</button>
+  </nav>
+  <section>
+    <h2>Auftrag und Anlage</h2>
+    <div class="grid">
+      <label>Maschine / Anlagentyp<input id="machine" maxlength="160"></label>
+      <label>Maschinennummer<input id="serial" maxlength="80"></label>
+      <label>Auftrag / Ticket<input id="ticket" maxlength="80"></label>
+      <label>Techniker<input id="tech" maxlength="120"></label>
+      <label>Betriebsstunden<input id="hours" inputmode="decimal" maxlength="30"></label>
+      <label>Nächste Wartung<input id="next" type="date"></label>
+    </div>
+  </section>
+  <section>
+    <h2>Checkliste</h2>
+    <p id="progress" class="progress" aria-live="polite"></p>
+    <div id="tasks"></div>
+    <div class="actions">
+      <button id="addTask">+ Prüfpunkt hinzufügen</button>
+      <button id="allOk">Offene auf «In Ordnung»</button>
+    </div>
+  </section>
+  <section>
+    <h2>Arbeiten und Nachverfolgung</h2>
+    <div class="grid">
+      <label>Durchgeführte Arbeiten<textarea id="work"></textarea></label>
+      <label>Ersatzteile / Artikelnummern<textarea id="parts"></textarea></label>
+      <label>Offene Punkte und Massnahmen<textarea id="follow"></textarea></label>
+      <label>Ergebnis des Funktionslaufs<textarea id="result"></textarea></label>
+    </div>
+  </section>
+  <section>
+    <h2>Arbeitszeiterfassung</h2>
+    <p class="muted">Beginn, Ende und Pause je Einsatz eintragen. Zeiten werden automatisch berechnet.</p>
+    <div id="timeEntries"></div>
+    <div class="actions"><button id="addTime">+ Zeiteintrag</button><strong id="timeTotal"></strong></div>
+  </section>
+  <section>
+    <h2>Ersatzteile – detaillierte Liste</h2>
+    <div id="partEntries"></div>
+    <div class="actions"><button id="addPart">+ Ersatzteil</button></div>
+  </section>
+  <section>
+    <h2>Fotodokumentation</h2>
+    <p class="muted">Fotos aufnehmen oder aus der Mediathek wählen. Bilder werden verkleinert und lokal auf diesem Gerät gespeichert.</p>
+    <label>Fotos hinzufügen<input id="photosInput" type="file" accept="image/*" multiple></label>
+    <div id="photoGrid" class="photo-grid"></div>
+  </section>
+  <section>
+    <h2>Unterschrift Techniker</h2>
+    <canvas id="sig" aria-label="Unterschriftsfeld"></canvas>
+    <div class="actions" style="margin-top:8px"><button id="sigClear">Unterschrift löschen</button></div>
+  </section>
+  <section>
+    <div class="actions">
+      <button id="pdf" class="primary">PDF erstellen / Drucken</button>
+      <button id="print">Drucken</button>
+      <button id="remove" class="danger">Rapport löschen</button>
+    </div>
+    <p class="muted" id="storage" role="status"></p>
+    <p class="muted">Du kannst einen ausgefüllten Rapport oder eine leere Checkliste für handschriftliche Einträge ausgeben. Die Vorlagen lassen sich je Rapport anpassen.</p>
+  </section>
+  <section>
+    <h2>Sicherung</h2>
+    <div class="actions">
+      <button id="exp">Alle Rapporte exportieren</button>
+      <button id="imp">Sicherung importieren</button>
+      <input id="file" type="file" accept="application/json,.json" hidden>
+    </div>
+    <p class="muted msg" id="msg" role="status"></p>
+    <p class="muted">Die Daten liegen nur auf diesem Gerät. Exportiere regelmässig eine JSON-Sicherung einschließlich Fotos. Browserdaten nicht löschen.</p>
+  </section>
+</main>
+<article id="paper"></article>
+<script>
+'use strict';
+const get = id => document.getElementById(id);
+const fields = {
+  machine:'Maschine / Anlagentyp',
+  serial:'Maschinennummer', ticket:'Auftrag / Ticket', date:'Wartungsdatum',
+  tech:'Techniker', hours:'Betriebsstunden', next:'Nächste Wartung',
+  work:'Durchgeführte Arbeiten', parts:'Ersatzteile / Artikelnummern',
+  follow:'Offene Punkte und Massnahmen', result:'Ergebnis des Funktionslaufs'
+};
+const templates = {
+  'Allgemeine Maschinenwartung': [
+    'Sichtprüfung auf Beschädigungen, Verschleiss und Leckagen',
+    'Reinigung und Schmierstellen gemäss Wartungsplan',
+    'Befestigungen, Führungen und Antriebe kontrollieren',
+    'Schutzeinrichtungen gemäss betrieblicher Prüfanweisung prüfen',
+    'Funktionslauf gemäss Freigabe durchführen'
+  ],
+  'Mechanik und Schmierung': [
+    'Lager, Führungen und Rollen auf Spiel und Verschleiss prüfen',
+    'Riemen, Ketten und Kupplungen gemäss Herstellervorgaben prüfen',
+    'Schmierstellen und Schmierstoffzustand kontrollieren',
+    'Befestigungen und mechanische Anschläge prüfen',
+    'Messwerte und Auffälligkeiten dokumentieren'
+  ],
+  'Elektrik und Sensorik': [
+    'Leitungen, Steckverbindungen und Gehäuse sichtprüfen',
+    'Sensorhalterung und Erfassungsflächen kontrollieren',
+    'Diagnosemeldungen und relevante Signalzustände dokumentieren',
+    'Schutzeinrichtungen gemäss betrieblicher Prüfanweisung prüfen'
+  ],
+  'Pneumatik': [
+    'Schläuche und Verschraubungen auf Beschädigung und Leckagen prüfen',
+    'Filter, Wartungseinheit und Kondensat kontrollieren',
+    'Betriebsdruck mit der Vorgabe vergleichen',
+    'Zylinder, Ventile und Endlagen gemäss Wartungsplan prüfen'
+  ],
+  'Freie Checkliste': ['']
+};
+const states = ['Offen','In Ordnung','Mangel','Nicht zutreffend'];
+const storageKey = 'wartungsrapporte-v1';
+const newId = () => Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+const str = v => typeof v === 'string' ? v : '';
+
+function clean(r) {
+  if (!r || typeof r !== 'object') return null;
+  const values = {};
+  for (const key of Object.keys(fields)) values[key] = str(r.values && r.values[key]);
+  const tasks = (Array.isArray(r.tasks) ? r.tasks : []).map(t => ({
+    name: str(t && t.name),
+    state: states.includes(t && t.state) ? t.state : 'Offen',
+    note: str(t && t.note)
+  }));
+  const sig = (Array.isArray(r.sig) ? r.sig : []).filter(Array.isArray)
+    .map(st => st.filter(pt => Array.isArray(pt) && isFinite(pt[0]) && isFinite(pt[1])).map(pt => [+pt[0],+pt[1]]))
+    .filter(st => st.length);
+  const times=(Array.isArray(r.times)?r.times:[]).map(t=>({date:str(t.date),start:str(t.start),end:str(t.end),breakMinutes:Math.max(0,Number(t.breakMinutes)||0),note:str(t.note)}));
+  const partItems=(Array.isArray(r.partItems)?r.partItems:[]).map(t=>({number:str(t.number),name:str(t.name),qty:str(t.qty)}));
+  const photos=(Array.isArray(r.photos)?r.photos:[]).filter(x=>typeof x==='string');
+  return {id: str(r.id) || newId(), template: str(r.template) || 'Freie Checkliste', values, tasks, sig,times,partItems,photos};
+}
+
+let data = {active:null,reports:[]};
+try {
+  const stored = JSON.parse(localStorage.getItem(storageKey));
+  if (stored && Array.isArray(stored.reports)) {
+    data.reports = stored.reports.map(clean).filter(Boolean);
+    data.active = stored.active;
+  }
+} catch {}
+
+const current = () => data.reports.find(report => report.id === data.active);
+
+function localDate() {
+  const today = new Date();
+  return new Date(today.getTime()-today.getTimezoneOffset()*60000).toISOString().slice(0,10);
+}
+function save() {
+  try {
+    localStorage.setItem(storageKey,JSON.stringify(data));
+    get('storage').textContent = 'Rapporte sind in diesem Browser gespeichert. Für die Ablage kannst du ein PDF herunterladen.';
+  } catch {
+    get('storage').textContent = 'Dieser Browser speichert die Rapporte hier nicht dauerhaft. Sichere den aktuellen Stand als PDF oder Export.';
+  }
+}
+function say(text) { get('msg').textContent = text; }
+
+function newReport(template) {
+  const report = {
+    id: newId(),
+    template,
+    values:{date:localDate()},
+    tasks:templates[template].map(name => ({name,state:'Offen',note:''}))
+  };
+  data.reports.unshift(clean(report));
+  data.active=report.id;
+}
+function reportLabel(report) {
+  const location = report.values.machine || report.template;
+  return [report.values.date,location,report.values.ticket].filter(Boolean).join(' · ');
+}
+function refreshPicker() {
+  get('reports').replaceChildren(...data.reports.map(report => new Option(reportLabel(report),report.id)));
+  get('reports').value=data.active;
+}
+function progress() {
+  const tasks=current().tasks;
+  const done=tasks.filter(task=>task.state!=='Offen').length;
+  const defects=tasks.filter(task=>task.state==='Mangel').length;
+  get('progress').textContent=done+' von '+tasks.length+' bewertet · '+defects+' mit Mangel';
+}
+function element(tag,text) {
+  const node=document.createElement(tag);
+  if(text!==undefined) node.textContent=text;
+  return node;
+}
+function renderTasks() {
+  get('tasks').replaceChildren();
+  current().tasks.forEach((task,index)=>{
+    const row=element('div');
+    row.className='task';
+    const name=element('input');
+    name.value=task.name;
+    name.maxLength=220;
+    name.placeholder='Prüfpunkt eingeben';
+    name.addEventListener('input',()=>{task.name=name.value;save();});
+    const nameLabel=element('label','Prüfpunkt '+(index+1));
+    nameLabel.className='point';
+    nameLabel.append(name);
+    const status=element('select');
+    status.append(...states.map(value=>new Option(value,value)));
+    status.value=task.state;
+    status.addEventListener('change',()=>{task.state=status.value;progress();save();});
+    const statusLabel=element('label','Bewertung');
+    statusLabel.append(status);
+    const remove=element('button','Entfernen');
+    remove.setAttribute('aria-label','Prüfpunkt '+(index+1)+' entfernen');
+    remove.addEventListener('click',()=>{
+      current().tasks.splice(index,1);
+      renderTasks();
+      save();
+    });
+    const note=element('textarea');
+    note.placeholder='Befund, Messwert oder Massnahme';
+    note.setAttribute('aria-label','Befund zu Prüfpunkt '+(index+1));
+    note.value=task.note;
+    note.addEventListener('input',()=>{task.note=note.value;save();});
+    row.append(nameLabel,statusLabel,remove,note);
+    get('tasks').append(row);
+  });
+  progress();
+}
+function show() {
+  const report=current();
+  for(const key of Object.keys(fields)) get(key).value=report.values[key]||'';
+  refreshPicker();
+  renderTasks();
+  drawSig();
+  renderTimes();renderParts();renderPhotos();
+  save();
+}
+for(const key of Object.keys(fields)) {
+  get(key).addEventListener('input',()=>{
+    current().values[key]=get(key).value;
+    if(['date','machine','ticket'].includes(key)) refreshPicker();
+    save();
+  });
+}
+get('reports').addEventListener('change',()=>{data.active=get('reports').value;say('');show();});
+get('newReport').addEventListener('click',()=>{newReport(get('template').value);say('');show();get('machine').focus();});
+get('remove').addEventListener('click',()=>{
+  const b=get('remove');
+  if(!b.dataset.armed){b.dataset.armed='1';b.textContent='Wirklich löschen?';setTimeout(()=>{delete b.dataset.armed;b.textContent='Rapport löschen';},4000);return;}
+  delete b.dataset.armed;b.textContent='Rapport löschen';
+  data.reports=data.reports.filter(report=>report.id!==data.active);
+  data.active=data.reports[0]?.id;
+  if(!current()) newReport(get('template').value);
+  say('');
+  show();
+});
+get('addTask').addEventListener('click',()=>{
+  current().tasks.push({name:'',state:'Offen',note:''});
+  renderTasks();
+  get('tasks').lastElementChild.querySelector('input').focus();
+  save();
+});
+get('allOk').addEventListener('click',()=>{
+  let n=0;
+  current().tasks.forEach(task=>{if(task.state==='Offen'){task.state='In Ordnung';n++;}});
+  renderTasks();
+  save();
+  say(n+' offene Prüfpunkte auf «In Ordnung» gesetzt.');
+});
+get('dup').addEventListener('click',()=>{
+  const src=current();
+  const v={};
+  for(const key of ['machine','serial','tech']) v[key]=src.values[key]||'';
+  v.date=src.values.next||localDate();
+  data.reports.unshift(clean({
+    id:newId(),template:src.template,values:v,
+    tasks:src.tasks.map(task=>({name:task.name,state:'Offen',note:''})),partItems:src.partItems.map(x=>({...x})),times:[],photos:[]
+  }));
+  data.active=data.reports[0].id;
+  show();
+  say('Kopie erstellt: Bewertungen, Befunde und Ergebnisse sind leer.');
+});
+
+/* Zeiterfassung, Ersatzteile und Fotos */
+const formatDuration=n=>`${Math.floor(n/60)} h ${String(n%60).padStart(2,'0')} min`;
+function minutes(t){if(!t.start||!t.end)return 0;const [sh,sm]=t.start.split(':').map(Number),[eh,em]=t.end.split(':').map(Number);let n=(eh*60+em)-(sh*60+sm);if(n<0)n+=1440;return Math.max(0,n-(Number(t.breakMinutes)||0));}
+function makeInput(value,type,onchange,placeholder='') {const i=element('input');i.type=type;i.value=value??'';i.placeholder=placeholder;i.addEventListener('input',()=>onchange(i.value));return i;}
+function renderTimes(){const root=get('timeEntries');root.replaceChildren();const report=current();report.times.forEach((t,idx)=>{const e=element('div');e.className='entry';const grid=element('div');grid.className='grid';for(const [label,key,type] of [['Datum','date','date'],['Start','start','time'],['Ende','end','time'],['Pause (Min.)','breakMinutes','number'],['Tätigkeit','note','text']]){const l=element('label',label);const i=makeInput(t[key],type,v=>{t[key]=key==='breakMinutes'?Math.max(0,Number(v)||0):v;save();updateTimeTotal();});if(type==='number')i.min=0;l.append(i);grid.append(l);}const b=element('button','Eintrag entfernen');b.onclick=()=>{report.times.splice(idx,1);renderTimes();save();};e.append(grid,b);root.append(e);});updateTimeTotal();}
+function updateTimeTotal(){get('timeTotal').textContent='Gesamt: '+formatDuration(current().times.reduce((sum,t)=>sum+minutes(t),0));}
+get('addTime').onclick=()=>{current().times.push({date:localDate(),start:'',end:'',breakMinutes:0,note:''});renderTimes();save();};
+function renderParts(){const root=get('partEntries');root.replaceChildren();const report=current();report.partItems.forEach((t,idx)=>{const e=element('div');e.className='entry';const grid=element('div');grid.className='grid';for(const [label,key] of [['Artikelnummer','number'],['Bezeichnung','name'],['Menge','qty']]){const l=element('label',label);l.append(makeInput(t[key],'text',v=>{t[key]=v;save();}));grid.append(l);}const b=element('button','Ersatzteil entfernen');b.onclick=()=>{report.partItems.splice(idx,1);renderParts();save();};e.append(grid,b);root.append(e);});}
+get('addPart').onclick=()=>{current().partItems.push({number:'',name:'',qty:'1'});renderParts();save();};
+const photoDB=new Promise((resolve,reject)=>{const req=indexedDB.open('wartungsrapporte-photos',1);req.onupgradeneeded=()=>req.result.createObjectStore('photos');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
+async function photoStore(mode,key,value){const db=await photoDB;return new Promise((resolve,reject)=>{const tx=db.transaction('photos',mode);const st=tx.objectStore('photos');const req=mode==='readonly'?st.get(key):value===null?st.delete(key):st.put(value,key);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
+async function photoData(file){return new Promise((resolve,reject)=>{const img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{const scale=Math.min(1,1400/Math.max(img.width,img.height)),canvas=document.createElement('canvas');canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);URL.revokeObjectURL(url);resolve(canvas.toDataURL('image/jpeg',.76));};img.onerror=()=>{URL.revokeObjectURL(url);reject(Error('Bild konnte nicht gelesen werden'));};img.src=url;});}
+async function renderPhotos(){const root=get('photoGrid'),r=current(),rid=r.id;root.replaceChildren();for(const id of r.photos){const card=element('div');card.className='photo-card';const img=element('img');img.alt='Wartungsfoto';const caption=element('span',id.slice(-8));const del=element('button','Foto entfernen');del.onclick=async()=>{if(!confirm('Foto dauerhaft löschen?'))return;r.photos=r.photos.filter(x=>x!==id);await photoStore('readwrite',id,null);renderPhotos();save();};card.append(img,caption,del);root.append(card);try{const data=await photoStore('readonly',id);if(current().id===rid&&data)img.src=data;else if(!data)caption.textContent='Foto fehlt – Sicherung prüfen';}catch{caption.textContent='Fotospeicher nicht verfügbar';}}}
+get('photosInput').addEventListener('change',async e=>{const files=Array.from(e.target.files||[]),r=current();e.target.value='';for(const file of files){try{const id=newId(),data=await photoData(file);await photoStore('readwrite',id,data);r.photos.push(id);}catch(err){say('Ein Foto konnte nicht gespeichert werden: '+err.message);}}save();renderPhotos();});
+/* Downloads ohne externe Dienste */
+function download(blob,name){const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);return true;}
+get('exp').addEventListener('click',async()=>{try{const photos={};for(const r of data.reports)for(const id of r.photos){const value=await photoStore('readonly',id);if(value)photos[id]=value;}download(new Blob([JSON.stringify({format:'wartungsrapporte',version:2,reports:data.reports,photos})],{type:'application/json'}),'wartungsrapporte-sicherung-'+localDate()+'.json');say(data.reports.length+' Rapporte mit Fotos exportiert.');}catch(e){say('Sicherung fehlgeschlagen: '+e.message);}});
+get('imp').addEventListener('click',()=>get('file').click());
+get('file').addEventListener('change',async()=>{const file=get('file').files[0];get('file').value='';if(!file)return;try{const parsed=JSON.parse(await file.text());if(!parsed||!Array.isArray(parsed.reports))throw Error('Ungültige Sicherung');const incoming=parsed.reports.map(clean).filter(Boolean),photos=parsed.photos||{};if(!incoming.length)throw Error('Keine Rapporte');for(const report of incoming){const newPhotoIds=[];for(const oldId of report.photos){if(typeof photos[oldId]==='string'&&photos[oldId].startsWith('data:image/')){const id=newId();await photoStore('readwrite',id,photos[oldId]);newPhotoIds.push(id);}}report.photos=newPhotoIds;report.id=newId();data.reports.push(report);}data.active=incoming[0].id;show();say(incoming.length+' Rapporte importiert.');}catch(e){say('Import fehlgeschlagen: '+e.message);}});
+
+/* Unterschrift */
+const pad=get('sig');
+function drawSig(){
+  const ctx=pad.getContext('2d');
+  const w=pad.clientWidth||300,d=window.devicePixelRatio||1;
+  pad.width=Math.round(w*d);pad.height=Math.round(w/3*d);
+  ctx.setTransform(d,0,0,d,0,0);
+  ctx.lineWidth=2;ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle='#000';
+  for(const st of current().sig){
+    ctx.beginPath();
+    st.forEach(([x,y],i)=>i?ctx.lineTo(x*w,y*w):ctx.moveTo(x*w,y*w));
+    if(st.length===1) ctx.lineTo(st[0][0]*w+.1,st[0][1]*w);
+    ctx.stroke();
+  }
+}
+let stroke=null;
+function sigPoint(e){const b=pad.getBoundingClientRect();return [+((e.clientX-b.left)/b.width).toFixed(4),+((e.clientY-b.top)/b.width).toFixed(4)];}
+pad.addEventListener('pointerdown',e=>{e.preventDefault();pad.setPointerCapture(e.pointerId);stroke=[sigPoint(e)];current().sig.push(stroke);drawSig();});
+pad.addEventListener('pointermove',e=>{if(!stroke)return;stroke.push(sigPoint(e));drawSig();});
+const endStroke=()=>{if(stroke){stroke=null;save();}};
+pad.addEventListener('pointerup',endStroke);
+pad.addEventListener('pointercancel',endStroke);
+get('sigClear').addEventListener('click',()=>{current().sig=[];drawSig();save();});
+window.addEventListener('resize',drawSig);
+
+/* Ausgabe */
+function reportLines() {
+  const report=current();
+  const values=report.values;
+  const fill='________________________________________';
+  const lines=[['Wartungsrapport',20],[report.template,12],['',9]];
+  Object.keys(fields).slice(0,7).forEach(key=>lines.push([fields[key]+'  '+(values[key]||fill),10]));
+  lines.push(['',8],['Checkliste',14]);
+  report.tasks.forEach((task,index)=>{
+    lines.push([(index+1)+'. '+(task.name||fill)+'  ['+task.state+']',10]);
+    lines.push(['Befund  '+(task.note||fill),10]);
+  });
+  const defects=report.tasks.map((task,index)=>[task,index]).filter(([task])=>task.state==='Mangel');
+  if(defects.length){
+    lines.push(['',6],['Mängel ('+defects.length+')',12]);
+    defects.forEach(([task,index])=>lines.push([(index+1)+'. '+(task.name||'ohne Bezeichnung'),10]));
+  }
+  for(const key of Object.keys(fields).slice(7)){
+    lines.push(['',6],[fields[key],12],[values[key]||fill,10]);
+  }
+  lines.push(['',12],['Datum  '+fill,10]);
+  return lines;
+}
+function renderPaper() {
+  const paper=get('paper');
+  paper.replaceChildren();
+  for(const [line,size] of reportLines()){
+    paper.append(element(size>=20?'h1':size>=12?'h2':'p',line||'\u00a0'));
+  }
+  const NS='http://www.w3.org/2000/svg';
+  const svg=document.createElementNS(NS,'svg');
+  svg.setAttribute('viewBox','0 0 1 0.3334');
+  svg.setAttribute('width','180pt');
+  svg.setAttribute('height','60pt');
+  svg.style.cssText='display:block;margin-top:12pt;border-bottom:1px solid #000';
+  for(const st of current().sig){
+    const pl=document.createElementNS(NS,'polyline');
+    const pts=st.length>1?st:[st[0],[st[0][0]+.0005,st[0][1]]];
+    pl.setAttribute('points',pts.map(pt=>pt.join(',')).join(' '));
+    pl.setAttribute('fill','none');
+    pl.setAttribute('stroke','#000');
+    pl.setAttribute('stroke-width','.005');
+    pl.setAttribute('stroke-linecap','round');
+    pl.setAttribute('stroke-linejoin','round');
+    svg.append(pl);
+  }
+  paper.append(svg,element('p','Unterschrift Techniker'));
+  const r=current();const section=element('section');section.append(element('h2','Arbeitszeiten'));
+  r.times.forEach(t=>section.append(element('p',`${t.date} | ${t.start}–${t.end} | Pause ${t.breakMinutes} min | ${formatDuration(minutes(t))} | ${t.note}`)));
+  section.append(element('p','Gesamtarbeitszeit: '+formatDuration(r.times.reduce((a,t)=>a+minutes(t),0))));
+  section.append(element('h2','Ersatzteile'));
+  r.partItems.forEach(t=>section.append(element('p',`${t.number} | ${t.name} | Menge: ${t.qty}`)));
+  const photoSection=element('section');photoSection.append(element('h2','Fotodokumentation'));
+  paper.append(section,photoSection);
+  return Promise.all(r.photos.map(async id=>{try{const src=await photoStore('readonly',id);if(src){const img=element('img');img.src=src;photoSection.append(img);await img.decode().catch(()=>{});}}catch{}}));
+}
+get('print').addEventListener('click',async()=>{await renderPaper();window.print();});
+window.addEventListener('beforeprint',()=>{renderPaper();});
+
+const winAnsiExtra = {'€':128,'–':150,'—':151,'’':146,'‘':145,'“':147,'”':148,'…':133,'·':183,'«':171,'»':187};
+function pdfString(value) {
+  return Array.from(value,char=>{
+    const code=winAnsiExtra[char]??char.codePointAt(0);
+    if(code>255||code<32) return '?';
+    if(code>=127) return '\\'+code.toString(8).padStart(3,'0');
+    return '()\\'.includes(char)?'\\'+char:char;
+  }).join('');
+}
+function wrapLine(value,limit) {
+  return value.split(/\r?\n/).flatMap(paragraph=>{
+    const rows=[];
+    let rest=paragraph;
+    while(rest.length>limit){
+      const split=rest.lastIndexOf(' ',limit);
+      const cut=split>0?split:limit;
+      rows.push(rest.slice(0,cut));
+      rest=rest.slice(cut).trimStart();
+    }
+    rows.push(rest);
+    return rows;
+  });
+}
+function pdfDocument(lines,sig) {
+  const pages=[];
+  let y=790;
+  let stream='';
+  const flush=()=>{pages.push(stream);stream='';y=790;};
+  for(const [line,size] of lines){
+    for(const row of wrapLine(line,Math.floor(510/(size*.65)))){
+      if(y<46) flush();
+      if(row) stream+='BT /F1 '+size+' Tf 42 '+y+' Td ('+pdfString(row)+') Tj ET\n';
+      y-=size+4;
+    }
+  }
+  if(y-96<46) flush();
+  const top=y;
+  for(const st of sig){
+    const pts=st.length>1?st:[st[0],[st[0][0]+.0005,st[0][1]]];
+    stream+='0.8 w 1 J 1 j '+pts.map((pt,i)=>(42+pt[0]*180).toFixed(1)+' '+(top-pt[1]*180).toFixed(1)+(i?' l':' m')).join(' ')+' S\n';
+  }
+  stream+='0.5 w 42 '+(top-64)+' m 222 '+(top-64)+' l S\nBT /F1 9 Tf 42 '+(top-76)+' Td (Unterschrift Techniker) Tj ET\n';
+  flush();
+  const objects=['<< /Type /Catalog /Pages 2 0 R >>','',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'];
+  const ids=[];
+  pages.forEach((content,i)=>{
+    const s=content+'BT /F1 9 Tf 42 24 Td (Seite '+(i+1)+' von '+pages.length+') Tj ET\n';
+    const contentId=objects.push('<< /Length '+s.length+' >>\nstream\n'+s+'endstream');
+    ids.push(objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents '+contentId+' 0 R >>'));
+  });
+  objects[1]='<< /Type /Pages /Count '+ids.length+' /Kids ['+ids.map(id=>id+' 0 R').join(' ')+'] >>';
+  let output='%PDF-1.4\n';
+  const offsets=[0];
+  objects.forEach((body,index)=>{
+    offsets.push(output.length);
+    output+=(index+1)+' 0 obj\n'+body+'\nendobj\n';
+  });
+  const xref=output.length;
+  output+='xref\n0 '+offsets.length+'\n0000000000 65535 f \n';
+  offsets.slice(1).forEach(offset=>{output+=String(offset).padStart(10,'0')+' 00000 n \n';});
+  return output+'trailer\n<< /Size '+offsets.length+' /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF\n';
+}
+get('pdf').addEventListener('click',async()=>{await renderPaper();window.print();say('Im Druckdialog auf dem iPhone die Vorschau öffnen und über Teilen als PDF in Dateien sichern.');});
+
+if(!current()){
+  if(data.reports.length) data.active=data.reports[0].id;
+  else newReport('Allgemeine Maschinenwartung');
+}
+show();
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+</script>
+</body>
+</html>
